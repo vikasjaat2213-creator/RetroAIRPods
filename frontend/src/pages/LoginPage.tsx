@@ -9,7 +9,7 @@ import { apiRequest } from '../lib/api';
 type AuthMode = 'email_login' | 'email_register' | 'mobile_otp';
 
 export function LoginPage() {
-  const { refreshAuthAndData } = useStore();
+  const { user, logoutCustomer, refreshAuthAndData } = useStore();
   const navigate = useNavigate();
 
   const [mode, setMode] = useState<AuthMode>('email_login');
@@ -113,6 +113,26 @@ export function LoginPage() {
             Manage saved addresses, wishlist, order tracking, and verified reviews.
           </p>
         </div>
+
+        {user && (
+          <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-900 flex items-center justify-between gap-2">
+            <span>
+              Signed in as <strong>{user.name}</strong>
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link to="/account" className="font-semibold text-brand-blue hover:underline">
+                My Account
+              </Link>
+              <button
+                type="button"
+                onClick={logoutCustomer}
+                className="text-neutral-600 hover:text-brand-black underline"
+              >
+                Sign out
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-brand-metallic text-xs font-semibold">
           <button
