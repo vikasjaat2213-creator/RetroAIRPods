@@ -5,11 +5,18 @@ import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { AppError, BadRequestError, ForbiddenError } from '../utils/errors.js';
 
+const vercelOrigins = [
+  process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+  process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : '',
+].filter(Boolean);
+
 export const allowedOrigins = new Set(
   env.CORS_ORIGIN.split(',')
     .map((o) => o.trim())
     .filter(Boolean)
-    .concat([env.APP_URL, 'http://localhost:5173', 'http://127.0.0.1:5173'])
+    .concat([env.APP_URL, 'http://localhost:5173', 'http://127.0.0.1:5173', ...vercelOrigins])
 );
 
 export function csrfOriginProtection(req: Request, _res: Response, next: NextFunction) {

@@ -13,12 +13,18 @@ const booleanFlag = z
   .optional()
   .transform((v) => v === 'true' || v === '1');
 
+const vercelDefaultOrigin = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : null;
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
-  APP_URL: z.string().url().default('http://localhost:5173'),
-  BACKEND_URL: z.string().url().default('http://localhost:4000'),
-  CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  APP_URL: z.string().url().default(vercelDefaultOrigin ?? 'http://localhost:5173'),
+  BACKEND_URL: z.string().url().default(vercelDefaultOrigin ?? 'http://localhost:4000'),
+  CORS_ORIGIN: z.string().default(vercelDefaultOrigin ?? 'http://localhost:5173'),
   DATABASE_URL: z.string().min(1).default('file:./dev.db'),
 
   JWT_CUSTOMER_SECRET: z

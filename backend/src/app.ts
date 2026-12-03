@@ -96,8 +96,8 @@ export function createApp() {
     });
   });
 
-  // In production single-host deployments, serve built frontend assets if present
-  if (env.NODE_ENV === 'production') {
+  // In single-host Node production deployments (outside Vercel CDN), serve built frontend assets if present
+  if (env.NODE_ENV === 'production' && process.env.VERCEL !== '1') {
     const distDir = path.resolve(__dirname, '../../../frontend/dist');
     if (fs.existsSync(distDir)) {
       app.use(express.static(distDir));

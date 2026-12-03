@@ -12,6 +12,7 @@
     "dev:frontend": "npm --prefix frontend run dev",
     "dev": "node scripts/dev.mjs",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "build:vercel": "npm --prefix backend run db:generate:pg && npm --prefix backend run build && npm --prefix frontend run build",
     "test": "npm --prefix backend test",
     "git:sync": "node scripts/git-sync.mjs"
   }
