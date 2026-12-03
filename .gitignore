@@ -24,6 +24,9 @@ build/
 *.db-shm
 *.db-wal
 
+# Vercel local link metadata
+.vercel/
+
 # Logs & OS files
 *.log
 npm-debug.log*

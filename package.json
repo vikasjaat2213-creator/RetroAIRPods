@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "RetroPods — Premium Apple iPod E-Commerce Platform",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "install:all": "npm --prefix backend install && npm --prefix frontend install",
     "db:generate": "npm --prefix backend run db:generate",
