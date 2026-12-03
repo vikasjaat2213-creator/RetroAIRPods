@@ -1,0 +1,399 @@
+// RetroPods Production Database Schema
+// Local development defaults to SQLite for zero-friction setup.
+// For PostgreSQL production, set provider = "postgresql" and update DATABASE_URL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String    @id @default(cuid())
+  role                String    @default("CUSTOMER") // CUSTOMER | ADMIN
+  name                String
+  email               String?   @unique
+  phone               String?   @unique
+  passwordHash        String?
+  googleId            String?   @unique
+  isEmailVerified     Boolean   @default(false)
+  isPhoneVerified     Boolean   @default(false)
+  tokenVersion        Int       @default(0)
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  addresses            Address[]
+  wishlistItems        WishlistItem[]
+  cartItems            CartItem[]
+  orders               Order[]
+  reviews              Review[]
+  cancellationRequests CancellationRequest[]
+}
+
+model OtpChallenge {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  channel    String    // WHATSAPP | DEV_CONSOLE
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String
+  fullName  String
+  phone     String
+  line1     String
+  line2     String?
+  landmark  String?
+  city      String
+  state     String
+  pinCode   String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Category {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  slug         String   @unique
+  description  String   @default("")
+  heroTagline  String?
+  displayOrder Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  products Product[]
+}
+
+model Product {
+  id               String   @id @default(cuid())
+  name             String
+  slug             String   @unique
+  categoryId       String
+  generation       String
+  condition        String   // NEW | PRE_OWNED (primary listing classification)
+  description      String
+  specsJson        String   @default("{}")
+  warrantyDuration String   @default("6 Months RetroPods Warranty")
+  status           String   @default("PUBLISHED") // DRAFT | PUBLISHED | ARCHIVED
+  isFeatured       Boolean  @default(false)
+  salesCount       Int      @default(0)
+  viewCount        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  category      Category         @relation(fields: [categoryId], references: [id])
+  variants      ProductVariant[]
+  images        ProductImage[]
+  wishlistItems WishlistItem[]
+  orderItems    OrderItem[]
+  reviews       Review[]
+
+  @@index([categoryId, status])
+  @@index([status, isFeatured])
+  @@index([status, createdAt])
+}
+
+model ProductVariant {
+  id                  String   @id @default(cuid())
+  productId           String
+  sku                 String   @unique
+  label               String?
+  condition           String   // NEW | PRE_OWNED (independent per variant)
+  storageCapacity     String
+  color               String
+  priceInr            Int
+  discountedPriceInr  Int?
+  stock               Int      @default(0)
+  isActive            Boolean  @default(true)
+  isDefault           Boolean  @default(false)
+  batteryHealthPct    Int?
+  cosmeticCondition   String?  // LIKE_NEW | EXCELLENT | GOOD | FAIR
+  defectsOrIssues     String?
+  functionalCondition String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  product       Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  images        ProductImage[]
+  wishlistItems WishlistItem[]
+  cartItems     CartItem[]
+  orderItems    OrderItem[]
+
+  @@index([productId, isActive])
+  @@index([condition])
+}
+
+model ProductImage {
+  id         String   @id @default(cuid())
+  productId  String
+  variantId  String?
+  url        String
+  publicId   String?
+  sourceType String   @default("EXTERNAL_URL") // CLOUDINARY | EXTERNAL_URL
+  altText    String?
+  sortOrder  Int      @default(0)
+  isPrimary  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  product Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([productId, sortOrder])
+}
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  variantId String?
+  createdAt DateTime @default(now())
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, productId])
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String
+  variantId String
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, variantId])
+}
+
+model Order {
+  id                     String    @id @default(cuid())
+  orderNumber            String    @unique
+  userId                 String?
+  guestAccessTokenHash   String?
+  idempotencyKey         String    @unique
+  customerName           String
+  customerEmail          String
+  customerPhone          String
+  shippingLine1          String
+  shippingLine2          String?
+  shippingLandmark       String?
+  shippingCity           String
+  shippingState          String
+  shippingPinCode        String
+  paymentMethod          String    // COD | FULL_ONLINE
+  orderStatus            String    @default("PENDING") // PENDING | CONFIRMED | PROCESSING | SHIPPED | OUT_FOR_DELIVERY | DELIVERED | CANCELLED
+  paymentStatus          String    @default("PENDING") // PENDING | ADVANCE_PAID | FULLY_PAID | COD_BALANCE_PENDING | REFUNDED | PARTIALLY_REFUNDED
+  subtotalInr            Int
+  onlineDiscountInr      Int       @default(0)
+  shippingFeeInr         Int
+  totalAmountInr         Int
+  codAdvanceInr          Int       @default(0)
+  codRemainingInr        Int       @default(0)
+  onlinePayableInr       Int
+  onlinePaidInr          Int       @default(0)
+  refundedAmountInr      Int       @default(0)
+  stockDeducted          Boolean   @default(false)
+  stockRestored          Boolean   @default(false)
+  acceptedNoReturnPolicy Boolean   @default(false)
+  policyAcceptedAt       DateTime?
+  gstApplied             Boolean   @default(false)
+  gstinUsed              String?
+  receiptTitle           String    @default("ORDER RECEIPT")
+  courierCompany         String?
+  trackingId             String?
+  trackingUrl            String?
+  shippedAt              DateTime?
+  deliveredAt            DateTime?
+  cancelledAt            DateTime?
+  source                 String    @default("CART") // CART | BUY_NOW
+  notes                  String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  user                 User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items                OrderItem[]
+  payments             PaymentTransaction[]
+  timelineEvents       OrderTimelineEvent[]
+  cancellationRequests CancellationRequest[]
+  reviews              Review[]
+  notificationLogs     NotificationLog[]
+
+  @@index([userId, createdAt])
+  @@index([orderStatus, createdAt])
+  @@index([paymentStatus])
+}
+
+model OrderItem {
+  id                        String  @id @default(cuid())
+  orderId                   String
+  productId                 String?
+  variantId                 String?
+  productNameSnapshot       String
+  categoryNameSnapshot      String
+  generationSnapshot        String
+  skuSnapshot               String
+  conditionSnapshot         String
+  storageSnapshot           String
+  colorSnapshot             String
+  batteryHealthPctSnapshot  Int?
+  cosmeticConditionSnapshot String?
+  defectsSnapshot           String?
+  functionalSnapshot        String?
+  warrantySnapshot          String
+  imageUrlSnapshot          String?
+  unitPriceInr              Int
+  quantity                  Int
+  lineTotalInr              Int
+
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+}
+
+model PaymentTransaction {
+  id                  String    @id @default(cuid())
+  orderId             String
+  provider            String    // cashfree | razorpay
+  environment         String    // sandbox | live
+  gatewayOrderId      String?   @unique
+  gatewayPaymentId    String?   @unique
+  gatewaySessionId    String?
+  amountInr           Int
+  currency            String    @default("INR")
+  purpose             String    // COD_ADVANCE | FULL_PAYMENT
+  status              String    @default("CREATED") // CREATED | CAPTURED | FAILED | REFUND_PENDING | REFUNDED | PARTIALLY_REFUNDED
+  signatureVerified   Boolean   @default(false)
+  webhookVerified     Boolean   @default(false)
+  gatewayResponseJson String?
+  refundId            String?
+  refundAmountInr     Int       @default(0)
+  paidAt              DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model OrderTimelineEvent {
+  id          String   @id @default(cuid())
+  orderId     String
+  status      String
+  title       String
+  description String?
+  createdBy   String   @default("SYSTEM") // SYSTEM | CUSTOMER | ADMIN | GATEWAY_WEBHOOK
+  createdAt   DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
+model CancellationRequest {
+  id                String    @id @default(cuid())
+  orderId           String
+  userId            String?
+  reason            String
+  status            String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  adminNote         String?
+  refundRequested   Boolean   @default(true)
+  refundProcessed   Boolean   @default(false)
+  refundReference   String?
+  reviewedByAdminId String?
+  reviewedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, status])
+}
+
+model Review {
+  id                 String   @id @default(cuid())
+  productId          String
+  userId             String
+  orderId            String
+  rating             Int
+  title              String?
+  comment            String
+  isVerifiedPurchase Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([productId, createdAt])
+}
+
+model StoreSettings {
+  id                        String   @id @default("default")
+  storeName                 String   @default("RetroPods")
+  tagline                   String   @default("Precision-Curated Classic & New Apple iPods")
+  supportEmail              String   @default("support@retropods.in")
+  whatsappNumber            String   @default("919999999999")
+  warehouseCity             String   @default("Delhi")
+  warehouseAddress          String   @default("New Delhi, India")
+  codAdvanceInr             Int      @default(499)
+  fullPaymentDiscountInr    Int      @default(200)
+  shippingFeeInr            Int      @default(99)
+  announcementBanner        String?
+  announcementActive        Boolean  @default(false)
+  delhiCheckoutEnabled      Boolean  @default(true)
+  haryanaVisible            Boolean  @default(true)
+  haryanaCheckoutEnabled    Boolean  @default(false)
+  gstConfigured             Boolean  @default(false)
+  gstin                     String?
+  gstLegalName              String?
+  gstRegisteredState        String?
+  gstProfessionalReviewed   Boolean  @default(false)
+  noReturnPolicySummary     String   @default("All sales are final under our No-Return Policy. Please inspect external packaging at delivery; open-box delivery is not offered. Statutory consumer rights remain protected for defective, transit-damaged, incorrect, or misrepresented items.")
+  cancellationPolicySummary String   @default("Orders may be requested for cancellation prior to dispatch from our Delhi workshop. Approved pre-shipment cancellations restore stock and trigger gateway refund review.")
+  shippingPolicySummary     String   @default("Dispatched from Delhi. Currently delivering across Delhi NCR (Delhi checkout enabled; Haryana preview active pending interstate GST configuration). Flat ₹99 shipping per order.")
+  updatedAt                 DateTime @updatedAt
+}
+
+model NotificationLog {
+  id                String   @id @default(cuid())
+  orderId           String?
+  channel           String   // EMAIL | WHATSAPP
+  eventType         String
+  recipient         String
+  status            String   // SENT | FAILED | NOT_CONFIGURED
+  providerMessageId String?
+  errorMessage      String?
+  createdAt         DateTime @default(now())
+
+  order Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, createdAt])
+}
